@@ -565,7 +565,7 @@ export default function Dashboard() {
 
   const pageContent = (
     <>
-      {page === 'overview' && <OverviewPage streams={filtered} selectedPlatforms={selectedPlatforms} />}
+      {page === 'overview' && <OverviewPage streams={filtered} selectedPlatforms={selectedPlatforms} selectedMonths={selectedMonths} />}
       {page === 'streamers' && <StreamersPage streams={filtered} expanded={expandedTalent} setExpanded={setExpandedTalent} />}
       {page === 'brands' && <BrandsPage streams={filtered} accountFilter={selectedAccountTypes} setAccountFilter={setSelectedAccountTypes} />}
       {page === 'mega' && <MegaPage streams={filtered} />}
@@ -787,7 +787,7 @@ export default function Dashboard() {
 
 // ─── Overview ────────────────────────────────────────────────────────────────
 
-function OverviewPage({ streams, selectedPlatforms }: { streams: Stream[]; selectedPlatforms: string[] }) {
+function OverviewPage({ streams, selectedPlatforms, selectedMonths }: { streams: Stream[]; selectedPlatforms: string[]; selectedMonths: string[] }) {
   const isMobile = useMobile()
   const totalGmv = streams.reduce((a, s) => a + s.totalGmv, 0)
   const totalStreams = streams.length
@@ -839,30 +839,49 @@ function OverviewPage({ streams, selectedPlatforms }: { streams: Stream[]; selec
     })
   }, [streams])
 
-  const mtdDailyData = useMemo(() => {
+  const { mtdDailyData, mtdMonthLabel, mtdTotal } = useMemo(() => {
     const now = new Date()
-    const y = now.getFullYear()
-    const mo = now.getMonth()
+    // Determine which month to show: single selection wins, else current month
+    let targetYear = now.getFullYear()
+    let targetMonth = now.getMonth() // 0-indexed
+    let isCurrentMonth = true
+
+    if (selectedMonths.length === 1) {
+      // Parse "Mon YYYY" label format e.g. "Oct 2026"
+      const parsed = new Date(selectedMonths[0])
+      if (!isNaN(parsed.getTime())) {
+        targetYear = parsed.getFullYear()
+        targetMonth = parsed.getMonth()
+        isCurrentMonth = targetYear === now.getFullYear() && targetMonth === now.getMonth()
+      }
+    }
+
+    // Days to show: up to today for current month, full month for past/future
+    const lastDay = isCurrentMonth
+      ? now.getDate()
+      : new Date(targetYear, targetMonth + 1, 0).getDate()
+
     const daily: Record<string, number> = {}
-    for (let d = 1; d <= now.getDate(); d++) {
+    for (let d = 1; d <= lastDay; d++) {
       daily[String(d).padStart(2, '0')] = 0
     }
     streams.forEach(s => {
       const d = new Date(s.date)
-      if (d.getFullYear() === y && d.getMonth() === mo && d.getDate() <= now.getDate()) {
+      if (d.getFullYear() === targetYear && d.getMonth() === targetMonth && d.getDate() <= lastDay) {
         const key = String(d.getDate()).padStart(2, '0')
         daily[key] = (daily[key] ?? 0) + s.totalGmv
       }
     })
     let cumulative = 0
-    return Object.entries(daily).sort((a, b) => a[0].localeCompare(b[0])).map(([day, gmv]) => {
+    const data = Object.entries(daily).sort((a, b) => a[0].localeCompare(b[0])).map(([day, gmv]) => {
       cumulative += gmv
       return { day: `${parseInt(day)}`, gmv, cumulative }
     })
-  }, [streams])
-
-  const mtdMonthLabel = new Date().toLocaleString('en-SG', { month: 'long', year: 'numeric' })
-  const mtdTotal = mtdDailyData.reduce((s, d) => s + d.gmv, 0)
+    const label = new Date(targetYear, targetMonth, 1).toLocaleString('en-SG', { month: 'long', year: 'numeric' })
+    const total = data.reduce((s, d) => s + d.gmv, 0)
+    const prefix = isCurrentMonth ? 'Month to Date' : 'Monthly Breakdown'
+    return { mtdDailyData: data, mtdMonthLabel: `${prefix} — ${label}`, mtdTotal: total }
+  }, [streams, selectedMonths])
 
   const totalTiktok = streams.reduce((a, s) => a + s.tiktokGmv, 0)
   const totalShopee = streams.reduce((a, s) => a + s.shopeeGmv, 0)
@@ -967,7 +986,7 @@ function OverviewPage({ streams, selectedPlatforms }: { streams: Stream[]; selec
 
       <div style={{ ...cardStyle, padding: isMobile ? 14 : 20 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap', marginBottom: 4 }}>
-          <SectionLabel>Month to Date — {mtdMonthLabel}</SectionLabel>
+          <SectionLabel>{mtdMonthLabel}</SectionLabel>
           <span style={{ fontSize: '0.75rem', color: TEXT_SEC }}>Total: <span style={{ color: ACCENT, fontWeight: 700 }}>{fmtShort(mtdTotal)}</span></span>
         </div>
         <ResponsiveContainer width="100%" height={isMobile ? 160 : 200}>
