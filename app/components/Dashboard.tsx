@@ -839,6 +839,31 @@ function OverviewPage({ streams, selectedPlatforms }: { streams: Stream[]; selec
     })
   }, [streams])
 
+  const mtdDailyData = useMemo(() => {
+    const now = new Date()
+    const y = now.getFullYear()
+    const mo = now.getMonth()
+    const daily: Record<string, number> = {}
+    for (let d = 1; d <= now.getDate(); d++) {
+      daily[String(d).padStart(2, '0')] = 0
+    }
+    streams.forEach(s => {
+      const d = new Date(s.date)
+      if (d.getFullYear() === y && d.getMonth() === mo && d.getDate() <= now.getDate()) {
+        const key = String(d.getDate()).padStart(2, '0')
+        daily[key] = (daily[key] ?? 0) + s.totalGmv
+      }
+    })
+    let cumulative = 0
+    return Object.entries(daily).sort((a, b) => a[0].localeCompare(b[0])).map(([day, gmv]) => {
+      cumulative += gmv
+      return { day: `${parseInt(day)}`, gmv, cumulative }
+    })
+  }, [streams])
+
+  const mtdMonthLabel = new Date().toLocaleString('en-SG', { month: 'long', year: 'numeric' })
+  const mtdTotal = mtdDailyData.reduce((s, d) => s + d.gmv, 0)
+
   const totalTiktok = streams.reduce((a, s) => a + s.tiktokGmv, 0)
   const totalShopee = streams.reduce((a, s) => a + s.shopeeGmv, 0)
   const pieData = [
@@ -937,6 +962,31 @@ function OverviewPage({ streams, selectedPlatforms }: { streams: Stream[]; selec
               </PieChart>
             </ResponsiveContainer>
           )}
+        </div>
+      </div>
+
+      <div style={{ ...cardStyle, padding: isMobile ? 14 : 20 }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap', marginBottom: 4 }}>
+          <SectionLabel>Month to Date — {mtdMonthLabel}</SectionLabel>
+          <span style={{ fontSize: '0.75rem', color: TEXT_SEC }}>Total: <span style={{ color: ACCENT, fontWeight: 700 }}>{fmtShort(mtdTotal)}</span></span>
+        </div>
+        <ResponsiveContainer width="100%" height={isMobile ? 160 : 200}>
+          <ComposedChart data={mtdDailyData} margin={{ top: 8, right: isMobile ? 4 : 48, bottom: 0, left: 0 }}>
+            <XAxis dataKey="day" tick={{ fill: TEXT_SEC, fontSize: isMobile ? 9 : 11 }} axisLine={false} tickLine={false} />
+            <YAxis yAxisId="daily" tick={{ fill: TEXT_SEC, fontSize: isMobile ? 9 : 11 }} axisLine={false} tickLine={false} tickFormatter={v => `${(v/1000).toFixed(0)}K`} width={32} />
+            <YAxis yAxisId="cum" orientation="right" tick={isMobile ? false : { fill: TEXT_SEC, fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={v => `${(v/1000).toFixed(0)}K`} width={isMobile ? 0 : 48} />
+            <Tooltip
+              contentStyle={{ background: SURFACE_RAISED, border: `1px solid ${BORDER}`, borderRadius: 6, fontSize: '0.8rem' }}
+              formatter={(v, name) => [fmtShort(Number(v)), name === 'gmv' ? 'Daily GMV' : 'Cumulative GMV']}
+              cursor={{ fill: 'rgba(255,255,255,0.03)' }}
+            />
+            <Bar yAxisId="daily" dataKey="gmv" name="gmv" fill={ACCENT} radius={[3,3,0,0]} opacity={0.75} />
+            <Line yAxisId="cum" dataKey="cumulative" name="cumulative" stroke="#60A5FA" strokeWidth={2} dot={false} />
+          </ComposedChart>
+        </ResponsiveContainer>
+        <div style={{ display: 'flex', gap: 16, marginTop: 8 }}>
+          <span style={{ fontSize: '0.7rem', color: TEXT_SEC, display: 'flex', alignItems: 'center', gap: 5 }}><span style={{ width: 10, height: 10, background: ACCENT, borderRadius: 2, display: 'inline-block' }} /> Daily GMV</span>
+          <span style={{ fontSize: '0.7rem', color: TEXT_SEC, display: 'flex', alignItems: 'center', gap: 5 }}><span style={{ width: 10, height: 2, background: '#60A5FA', display: 'inline-block' }} /> Cumulative</span>
         </div>
       </div>
 
