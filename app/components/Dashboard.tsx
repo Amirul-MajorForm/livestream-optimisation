@@ -2454,26 +2454,38 @@ function PlanningPage({ allStreams, selectedBrands }: { allStreams: Stream[]; se
             </div>
 
             {scheduleView === 'table' ? (
-            <Table
-              headers={['Date', 'Type', 'Day', 'Time', 'Talent', 'Brand', 'Platform', 'Hours', 'Status']}
-              rows={planned.map(s => {
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+              {planned.map((s, i) => {
                 const dayType = getDayType(s.date)
-                return [
-                new Date(s.date).toLocaleDateString('en-SG'),
-                <span key="dt" style={{
-                  fontSize: '0.65rem', fontWeight: 700, padding: '2px 6px', borderRadius: 4,
-                  background: dayType === 'Mega' ? 'rgba(245,158,11,0.15)' : 'rgba(var(--ds-accent-raw),0.1)',
-                  color: dayType === 'Mega' ? '#F59E0B' : 'var(--ds-accent)',
-                }}>{dayType === 'Mega' ? '🔥 Mega' : 'BAU'}</span>,
-                s.dayOfWeek,
-                `${fmt12(s.startHour, s.startMinute)}–${s.endIsNextDay ? '12am' : fmt12(s.endHour, s.endMinute)}`,
-                s.talent || '— TBD —',
-                s.brand ?? '—',
-                s.platform ?? '—',
-                s.hours > 0 ? `${s.hours.toFixed(1)}h` : '—',
-                <StatusBadge key="s" status={s.status} />,
-              ]})}
-            />
+                const bc = getBrandColor(s.brand)
+                const platStr = (s.platform ?? '').toLowerCase()
+                const hasTiktok = platStr.includes('tiktok')
+                const hasShopee = platStr.includes('shopee')
+                const platColor = hasTiktok && hasShopee ? '#C084FC' : hasTiktok ? TIKTOK_COLOR : hasShopee ? SHOPEE_COLOR : BORDER
+                return (
+                  <div key={i} style={{
+                    display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap',
+                    padding: '5px 10px', borderRadius: 5, fontSize: '0.75rem',
+                    background: i % 2 === 0 ? SURFACE : SURFACE_RAISED,
+                    borderLeft: `3px solid ${platColor}`,
+                  }}>
+                    <span style={{ color: TEXT_SEC, whiteSpace: 'nowrap', minWidth: 70 }}>
+                      {new Date(s.date).toLocaleDateString('en-SG', { day: '2-digit', month: 'short' })} {s.dayOfWeek}
+                    </span>
+                    <span style={{ color: TEXT_SEC, whiteSpace: 'nowrap' }}>
+                      {fmt12(s.startHour, s.startMinute)}–{s.endIsNextDay ? '12am' : fmt12(s.endHour, s.endMinute)}
+                    </span>
+                    {dayType === 'Mega' && <span style={{ fontSize: '0.6rem', fontWeight: 700, padding: '1px 5px', borderRadius: 3, background: 'rgba(245,158,11,0.15)', color: '#F59E0B' }}>🔥 Mega</span>}
+                    <span style={{ fontWeight: 600, color: TEXT_PRI }}>{s.talent || '— TBD —'}</span>
+                    {s.brand && <span style={{ padding: '1px 6px', borderRadius: 3, fontSize: '0.68rem', background: bc.bg, color: bc.text }}>{s.brand}</span>}
+                    {s.platform && <span style={{ color: platColor, fontSize: '0.68rem' }}>{s.platform}</span>}
+                    {s.hours > 0 && <span style={{ color: TEXT_SEC, fontSize: '0.68rem' }}>{s.hours.toFixed(1)}h</span>}
+                    <span style={{ marginLeft: 'auto' }}><StatusBadge status={s.status} /></span>
+                  </div>
+                )
+              })}
+              {planned.length === 0 && <div style={{ color: TEXT_SEC, fontSize: '0.8rem', padding: 12 }}>No planned streams.</div>}
+            </div>
             ) : (() => {
               const year = calMonth.getFullYear()
               const month = calMonth.getMonth()
@@ -2515,12 +2527,20 @@ function PlanningPage({ allStreams, selectedBrands }: { allStreams: Stream[]; se
                           </div>
                           {streams.map((s, si) => {
                             const bc = getBrandColor(s.brand)
+                            const platStr = (s.platform ?? '').toLowerCase()
+                            const hasTiktok = platStr.includes('tiktok')
+                            const hasShopee = platStr.includes('shopee')
+                            const platColor = hasTiktok && hasShopee ? '#C084FC' : hasTiktok ? TIKTOK_COLOR : hasShopee ? SHOPEE_COLOR : 'transparent'
+                            const platLabel = hasTiktok && hasShopee ? 'TT+SH' : hasTiktok ? 'TT' : hasShopee ? 'SH' : ''
                             return (
                             <div key={si} style={{
-                              fontSize: '0.6rem', lineHeight: 1.3, marginBottom: 2, padding: '2px 4px', borderRadius: 3,
+                              fontSize: '0.6rem', lineHeight: 1.3, marginBottom: 2, padding: '2px 4px 2px 5px', borderRadius: 3,
                               background: bc.bg, color: bc.text, wordBreak: 'break-word',
+                              borderLeft: `3px solid ${platColor || bc.text}`,
                             }} title={`${fmt12(s.startHour, s.startMinute)} ${s.talent || 'TBD'}${s.brand ? ` · ${s.brand}` : ''}${s.platform ? ` · ${s.platform}` : ''}`}>
-                              <span style={{ fontWeight: 700 }}>{fmt12(s.startHour, s.startMinute)}</span>{' '}{s.talent || 'TBD'}{s.brand ? ` · ${s.brand}` : ''}{s.platform ? ` · ${s.platform}` : ''}
+                              <span style={{ fontWeight: 700 }}>{fmt12(s.startHour, s.startMinute)}</span>{' '}
+                              {s.talent || 'TBD'}
+                              {platLabel && <span style={{ marginLeft: 3, fontSize: '0.5rem', fontWeight: 700, opacity: 0.9, color: platColor }}>·{platLabel}</span>}
                             </div>
                           )})}
                         </div>
